@@ -7,8 +7,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/network/errores.dart';
 import '../../../core/network/interceptor_de_empresa.dart';
 import '../data/almacen_de_clinica.dart';
+import '../data/directorio_service.dart';
 import '../data/empresas_service.dart';
 import '../dominio/clinica.dart';
+import '../dominio/directorio.dart';
 
 /// La clínica de la aplicación.
 class ClinicaState extends Equatable {
@@ -98,6 +100,10 @@ class ClinicaCubit extends Cubit<ClinicaState> {
   final AlmacenDeClinica _almacen;
   final EmpresasService _empresas;
 
+  /// La lista de «Elige tu clínica». Sin ella (un servidor anterior, una
+  /// prueba que no la usa) no hay lista: queda el código de la clínica.
+  final DirectorioDeClinicasService? _directorio;
+
   /// Borra lo guardado que es de la clínica anterior (la configuración, los
   /// catálogos, los legales): no tiene que verse en la nueva ni sin red.
   final Future<void> Function() _olvidarDatosDeLaClinica;
@@ -107,6 +113,7 @@ class ClinicaCubit extends Cubit<ClinicaState> {
   ClinicaCubit({
     required this._almacen,
     required this._empresas,
+    this._directorio,
     Future<void> Function()? olvidarDatosDeLaClinica,
     Clinica? inicial,
   }) : _olvidarDatosDeLaClinica = olvidarDatosDeLaClinica ?? (() async {}),
@@ -117,7 +124,41 @@ class ClinicaCubit extends Cubit<ClinicaState> {
 
   Future<void>? _olvidandoLaNoDisponible;
 
+  /// Ya se resolvió la primera elección en esta sesión de la aplicación.
+  bool _eleccionResuelta = false;
+
   Clinica? get clinica => state.clinica;
+
+  /// Las clínicas de «Elige tu clínica» (solo las activas y visibles), en
+  /// orden alfabético. Sin lista, vacía. Un fallo de red se propaga.
+  Future<List<ClinicaDelDirectorio>> directorio({bool fresca = false}) async {
+    final directorio = _directorio;
+    if (directorio == null) return const [];
+
+    return directorio.listar(fresca: fresca);
+  }
+
+  /// ¿Hay que mostrar «Elige tu clínica» al abrir? Solo si no hay clínica
+  /// guardada y nunca se resolvió la primera elección en este teléfono.
+  Future<bool> faltaLaPrimeraEleccion() async {
+    if (_eleccionResuelta || state.clinica != null) return false;
+    if (await _almacen.eleccionHecha()) {
+      _eleccionResuelta = true;
+      return false;
+    }
+    return state.clinica == null;
+  }
+
+  /// Sin esperar al llavero: lo que ya se sabe en memoria.
+  bool get primeraEleccionResuelta =>
+      _eleccionResuelta || state.clinica != null;
+
+  /// La primera elección quedó resuelta: se eligió una clínica, había una
+  /// sola o ninguna en la lista. No se vuelve a ofrecer sola.
+  Future<void> resolverPrimeraEleccion() async {
+    _eleccionResuelta = true;
+    await _almacen.marcarEleccionHecha();
+  }
 
   /// Lee la guardada. Para cuando no se pudo pasar como [inicial].
   Future<void> cargar() async {

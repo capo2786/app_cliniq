@@ -14,6 +14,10 @@ import '../dominio/clinica.dart';
 class AlmacenDeClinica {
   static const String clave = 'cliniq_clinica_v1';
 
+  /// Ya se pasó por «Elige tu clínica» la primera vez (o no hizo falta: no
+  /// había más de una clínica en la lista). No se vuelve a mostrar sola.
+  static const String claveEleccion = 'cliniq_eleccion_clinica_v1';
+
   final AlmacenClaves _almacen;
 
   const AlmacenDeClinica(this._almacen);
@@ -35,6 +39,23 @@ class AlmacenDeClinica {
       await _almacen.escribir(clave, jsonEncode(clinica.aJson()));
     } catch (_) {
       // Sin llavero la clínica vale mientras la aplicación esté abierta.
+    }
+  }
+
+  /// Si ya se resolvió la primera elección de clínica en este teléfono.
+  Future<bool> eleccionHecha() async {
+    try {
+      return await _almacen.leer(claveEleccion) == 'si';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> marcarEleccionHecha() async {
+    try {
+      await _almacen.escribir(claveEleccion, 'si');
+    } catch (_) {
+      // Sin llavero se volverá a ofrecer la próxima vez: no es grave.
     }
   }
 

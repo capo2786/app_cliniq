@@ -8,7 +8,9 @@ import '../features/auth/data/almacen_de_sesion.dart';
 import '../features/auth/data/auth_service.dart';
 import '../features/citas/data/citas_service.dart';
 import '../features/clinicas/data/almacen_de_clinica.dart';
+import '../features/clinicas/data/directorio_service.dart';
 import '../features/clinicas/data/empresas_service.dart';
+import '../features/clinicas/data/ubicacion_del_telefono.dart';
 import '../features/citas/data/permisos_de_video.dart';
 import '../features/citas/data/sala_jitsi.dart';
 import '../features/citas/data/videollamada_service.dart';
@@ -122,6 +124,20 @@ class Servicios {
 
   /// `GET /empresas/publica/:codigo`: comprobar el código de una clínica.
   static final EmpresasService empresas = EmpresasService(ApiClient().dio);
+
+  /// `GET /empresas/directorio`: la lista de «Elige tu clínica».
+  static final DirectorioDeClinicasService directorioDeClinicas =
+      DirectorioDeClinicasService(ApiClient().dio);
+
+  /// «Cerca de mí»: la ubicación del teléfono, solo al tocarlo.
+  static UbicacionDelTelefono _ubicacion = const UbicacionConGeolocator();
+
+  static UbicacionDelTelefono get ubicacion => _ubicacion;
+
+  /// Las pruebas ponen una ubicación simulada.
+  @visibleForTesting
+  static set ubicacionParaPruebas(UbicacionDelTelefono otra) =>
+      _ubicacion = otra;
 
   // ── Módulos ────────────────────────────────────────────────────────
   static final AuthService auth = AuthService(ApiClient().dio);
