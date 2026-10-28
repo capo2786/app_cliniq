@@ -6,8 +6,8 @@ import 'package:dio/dio.dart';
 ///
 /// La clave es el método y la ruta tal como la arma el servicio
 /// (`'POST /portal/consultas/c1/enviar'`), sin la consulta. La respuesta
-/// es el cuerpo que devolvería la API, o un `Response` entero si importan
-/// sus cabeceras; para simular un error, la función lanza un
+/// es el cuerpo que devolvería la API (o un `Future` con él, que se espera),
+/// o un `Response` entero si importan sus cabeceras; para simular un error, la función lanza un
 /// `DioException` (ver `errorHttp` y `errorDeRed` en `dobles.dart`).
 class DioGrabador {
   final Map<String, Object? Function(RequestOptions pedido)> rutas;
@@ -19,7 +19,7 @@ class DioGrabador {
     dio = Dio();
     dio.interceptors.add(
       InterceptorsWrapper(
-        onRequest: (pedido, manejador) {
+        onRequest: (pedido, manejador) async {
           pedidos.add(pedido);
 
           final responder = this.rutas['${pedido.method} ${pedido.path}'];
@@ -40,7 +40,9 @@ class DioGrabador {
           }
 
           try {
-            final respuesta = responder(pedido);
+            // Un Future se espera: para ver lo que hay mientras tanto.
+            var respuesta = responder(pedido);
+            if (respuesta is Future) respuesta = await respuesta;
             manejador.resolve(
               Response<dynamic>(
                 requestOptions: pedido,

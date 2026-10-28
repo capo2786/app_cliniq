@@ -29,6 +29,7 @@ import 'features/citas/providers/citas_bloc.dart';
 import 'features/citas/providers/citas_event.dart';
 import 'features/clinicas/dominio/clinica.dart';
 import 'features/clinicas/presentacion/aviso_de_clinica_no_disponible.dart';
+import 'features/clinicas/presentacion/primera_eleccion_de_clinica.dart';
 import 'features/clinicas/presentacion/sincronizar_clinica.dart';
 import 'features/clinicas/providers/clinica_cubit.dart';
 import 'features/consultas/providers/consultas_bloc.dart';
@@ -175,6 +176,7 @@ class CliniqApp extends StatelessWidget {
           create: (_) => ClinicaCubit(
             almacen: Servicios.almacenDeClinica,
             empresas: Servicios.empresas,
+            directorio: Servicios.directorioDeClinicas,
             olvidarDatosDeLaClinica: Servicios.cache.vaciarDatosDeLaClinica,
             inicial: clinica,
           ),
@@ -382,7 +384,12 @@ class PuertaDeEntrada extends StatelessWidget {
           duration: const Duration(milliseconds: 280),
           child: switch (_destino(state)) {
             _Destino.arranque => const ArranquePage(key: ValueKey('arranque')),
-            _Destino.acceso => const LoginPage(key: ValueKey('acceso')),
+            // La primera vez, «Elige tu clínica» antes del acceso (si hay
+            // más de una en la lista).
+            _Destino.acceso => const PrimeraEleccionDeClinica(
+              key: ValueKey('acceso'),
+              child: LoginPage(),
+            ),
             _Destino.legales => const AceptacionLegalPage(
               key: ValueKey('legales'),
             ),

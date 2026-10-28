@@ -212,7 +212,7 @@ void main() {
 
     expect(clinicas.clinica, isNull);
     expect(EmpresaDeLasPeticiones.codigo, isNull);
-    expect(find.text('¿Tu clínica te dio un código?'), findsOneWidget);
+    expect(find.text('Elige tu clínica'), findsOneWidget);
   });
 
   testWidgets('sin el cubit de la clínica (una pantalla suelta) no hay '

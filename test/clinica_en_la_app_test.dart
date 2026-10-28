@@ -11,6 +11,7 @@ import 'package:app_cliniq/core/storage/cache_local.dart';
 import 'package:app_cliniq/core/tema/paleta_marca.dart';
 import 'package:app_cliniq/core/tema/tokens.dart';
 import 'package:app_cliniq/features/auth/presentacion/login_page.dart';
+import 'package:app_cliniq/features/clinicas/presentacion/elegir_clinica_page.dart';
 import 'package:app_cliniq/features/clinicas/providers/clinica_cubit.dart';
 import 'package:app_cliniq/main.dart';
 import 'package:dio/dio.dart';
@@ -72,6 +73,9 @@ void main() {
     ApiClient()
       ..dio.httpClientAdapter = api
       ..token = null;
+    // La lista de «Elige tu clínica» se reutiliza un minuto: cada prueba,
+    // la suya.
+    Servicios.directorioDeClinicas.olvidar();
   });
 
   tearDown(() {
@@ -80,7 +84,11 @@ void main() {
     PaletaMarca.actual = PaletaMarca.deSiempre;
   });
 
-  Future<void> abrir(WidgetTester tester, {bool conAndina = true}) async {
+  Future<void> abrir(
+    WidgetTester tester, {
+    bool conAndina = true,
+    Type pantalla = LoginPage,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -89,7 +97,7 @@ void main() {
     await tester.pumpWidget(
       CliniqApp(clinica: conAndina ? clinicaAndina : null),
     );
-    for (var i = 0; i < 20 && find.byType(LoginPage).evaluate().isEmpty; i++) {
+    for (var i = 0; i < 20 && find.byType(pantalla).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pumpAndSettle();
@@ -116,6 +124,43 @@ void main() {
     expect(find.text('Clínica Andina'), findsOneWidget);
     expect(cabeceras, isNotEmpty);
     expect(cabeceras.every((c) => c == null), isTrue);
+  });
+
+  testWidgets('la primera vez, con varias clínicas en la lista, sale «Elige '
+      'tu clínica» antes del acceso; la elegida trae su marca y no vuelve a '
+      'salir', (tester) async {
+    api.rutas['GET /empresas/directorio'] = (o) {
+      expect(o.headers[cabeceraEmpresa], isNull);
+      return (
+        estado: 200,
+        cuerpo: {
+          'clinicas': [enDirectorioAndina, enDirectorioSur],
+        },
+      );
+    };
+
+    await abrir(tester, conAndina: false, pantalla: ElegirClinicaPage);
+
+    expect(find.byType(ElegirClinicaPage), findsOneWidget);
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.text('Clínica Andina'), findsWidgets);
+    expect(find.text('Centro Médico del Sur'), findsOneWidget);
+
+    await tocar(tester, find.byKey(const Key('directorio-sur')));
+    for (var i = 0; i < 20 && find.byType(LoginPage).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.text('Entrar a Centro Médico del Sur'), findsOneWidget);
+    expect(AppColors.primario, const Color(0xFF2E7D32));
+    expect((await Servicios.almacenDeClinica.leer())?.codigo, 'sur');
+    expect(
+      await Servicios.almacenDeClinica.eleccionHecha(),
+      isTrue,
+      reason: 'la próxima vez se abre directo en el acceso',
+    );
   });
 
   testWidgets('cambiar de clínica en el acceso trae la marca de la nueva', (
