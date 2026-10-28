@@ -34,6 +34,15 @@
     -->
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
+    <!--
+        «Elige tu clínica». «Escanear QR de la clínica» usa la misma CAMERA
+        (mobile_scanner); el permiso se pide al tocar el botón. «Cerca de
+        mí» (geolocator) pide solo la ubicación APROXIMADA, en primer plano
+        y al tocarlo: basta para ordenar las clínicas por distancia. Sin
+        ubicación precisa ni en segundo plano.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
     <!-- Recordatorios locales 24 h y 1 h antes de cada cita -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -70,6 +79,16 @@
         android:label="Cliniq"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
+
+        <!--
+            geolocator trae un servicio en primer plano para seguir la
+            ubicación con la aplicación cerrada. «Cerca de mí» la pide una
+            vez y con la aplicación abierta: se quita, y con él la duda de
+            Google Play sobre la ubicación en segundo plano.
+        -->
+        <service
+            android:name="com.baseflow.geolocator.GeolocatorLocationService"
+            tools:node="remove" />
 
         <activity
             android:name=".MainActivity"

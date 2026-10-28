@@ -85,6 +85,20 @@ dependencies:
   # sigue con el detector por color de piel.
   google_mlkit_face_detection: ^0.15.1
 
+  # «Elige tu clínica» (ver «Elegir la clínica» en el README).
+  #
+  # geolocator: «Cerca de mí» pide la ubicación solo al tocarlo, una vez y
+  # aproximada, para ordenar la lista por distancia. permission_handler pide
+  # permisos pero no da la posición, y ningún otro paquete del proyecto la
+  # da. La posición no sale del teléfono: se compara con las coordenadas
+  # que trae la lista.
+  geolocator: ^14.0.1
+  # mobile_scanner: «Escanear QR de la clínica» (el cartel de recepción).
+  # El proyecto no tenía ningún lector de códigos: camera da los cuadros y
+  # ML Kit de rostros no lee QR. Usa la misma CAMERA que ya se declara y,
+  # en Android, el lector de ML Kit empaquetado (funciona sin red).
+  mobile_scanner: ^7.4.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
