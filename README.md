@@ -179,6 +179,8 @@ antes de tocarla.
 | `url_launcher` | Solo llamar o escribir a la clínica (`tel:`, `mailto:`, con el marcador y el correo del teléfono). Nada más sale de la aplicación: sin navegador, sin Custom Tabs, sin Safari |
 | `app_links` ^7.2.1 | Recibir los enlaces de los correos que abren la aplicación (App Links en Android, Universal Links en iOS) y llevarlos a su pantalla (ver «Enlaces de los correos») |
 | `flutter_svg` | Pintar el logotipo de la clínica cuando llega en SVG (`clinica.logo`) |
+| `geolocator` ^14.0.1 | «Cerca de mí» en «Elige tu clínica»: la ubicación aproximada, una vez y solo al tocarlo. `permission_handler` pide permisos pero no da la posición. No sale del teléfono |
+| `mobile_scanner` ^7.4.2 | «Escanear QR de la clínica» (el cartel de recepción o el enlace de registro). No había lector de códigos: `camera` da cuadros y ML Kit de rostros no lee QR |
 
 ### Recetas, órdenes y certificados en PDF
 
@@ -242,8 +244,9 @@ incompatible y `pub get` no resuelve.
 
 **Android** (`android/app/src/main/AndroidManifest.xml`): `INTERNET`,
 `USE_BIOMETRIC`, `POST_NOTIFICATIONS` y `RECEIVE_BOOT_COMPLETED`, más el
-receptor que reprograma los recordatorios tras reiniciar el teléfono, y
-`CAMERA`, `RECORD_AUDIO` y `MODIFY_AUDIO_SETTINGS` para la videoconsulta.
+receptor que reprograma los recordatorios tras reiniciar el teléfono,
+`CAMERA`, `RECORD_AUDIO` y `MODIFY_AUDIO_SETTINGS` para la videoconsulta, y
+`ACCESS_COARSE_LOCATION` para «Cerca de mí».
 El identificador es `ec.cliniq.sage.app` y el nombre visible, «Cliniq».
 
 - **Videoconsulta (WebView).** El WebView solo le da la cámara y el
@@ -286,6 +289,14 @@ El identificador es `ec.cliniq.sage.app` y el nombre visible, «Cliniq».
   `com.google.mlkit.vision.DEPENDENCIES` en el manifiesto, que solo hace
   falta para bajar modelos por Google Play).
 
+- **Elige tu clínica.** «Escanear QR» usa la misma `CAMERA`
+  (`mobile_scanner`, con el lector de ML Kit empaquetado; pide `minSdk` 23,
+  por debajo del 24 de Flutter). «Cerca de mí» pide solo
+  `ACCESS_COARSE_LOCATION`, en primer plano y al tocarlo. El servicio de
+  ubicación en segundo plano que trae `geolocator`
+  (`GeolocatorLocationService`) se quita con `tools:node="remove"`: no se
+  usa.
+
 - `MainActivity` extiende **`FlutterFragmentActivity`**: `local_auth` la
   necesita para mostrar el diálogo de huella. Con la de la plantilla, el
   botón de la huella no hace nada.
@@ -301,7 +312,9 @@ El identificador es `ec.cliniq.sage.app` y el nombre visible, «Cliniq».
   ese archivo se firma con la clave de depuración.
 
 **iOS** (`ios/Runner/Info.plist`): descripciones de uso de Face ID
-(`NSFaceIDUsageDescription`), de la cámara (`NSCameraUsageDescription`: la
+(`NSFaceIDUsageDescription`), de la ubicación
+(`NSLocationWhenInUseUsageDescription`: «Cerca de mí», aproximada, solo al
+tocarlo), de la cámara (`NSCameraUsageDescription`: el QR de la clínica, la
 videoconsulta, las fotos de los adjuntos y, si la clínica lo activa, el
 escáner experimental, cuyas imágenes se procesan en el teléfono y no se
 guardan ni se envían), del micrófono
@@ -669,10 +682,15 @@ cada clínica tiene su base de datos. La aplicación sabe a cuál va así:
   con la lista; sale la hoja «¿En qué clínica quieres entrar?» (logotipo y
   nombre) y se reintenta con `empresa` en el cuerpo y en `X-Empresa` (el
   código de dos pasos, igual).
-- **Código de la clínica**: «Cambiar de clínica», en el acceso y en el
-  registro, pide el código, lo comprueba con `GET /empresas/publica/:codigo`
-  y enseña su logotipo y su nombre antes de usarla. «No sé el código»
-  olvida la guardada (la API la busca entonces por el correo).
+- **Elige tu clínica** (ver la sección siguiente): la lista de clínicas,
+  para tocar la propia sin escribir códigos. «Cambiar de clínica», en el
+  acceso y en el registro, la abre.
+- **Código de la clínica**: «Tengo un código», al final de la lista (o
+  directo, si la lista tiene una clínica o ninguna), pide el código, lo
+  comprueba con `GET /empresas/publica/:codigo` y enseña su logotipo y su
+  nombre antes de usarla. Es para las clínicas privadas, que no salen en la
+  lista. «No sé el código» olvida la guardada (la API la busca entonces por
+  el correo).
 - **Enlace de registro**: `https://<panel>/registro?clinica=CODIGO` abre la
   aplicación (App Link; también el QR de recepción, que la cámara del
   teléfono abre como enlace), elige la clínica y abre el registro. Con la
@@ -685,6 +703,36 @@ cada clínica tiene su base de datos. La aplicación sabe a cuál va así:
 
 Para iOS, la ruta `/registro` tiene que estar también en el
 `apple-app-site-association` del panel (`dashboard-cliniq`).
+
+### Elige tu clínica
+
+`GET /empresas/directorio` (pública, sin `X-Empresa`) da las clínicas
+**activas y visibles** («Aparece en la lista de clínicas de la app», en
+Empresas del panel), con código, nombre, logotipo, color, ciudad y, si la
+clínica la configuró, su ubicación. Se reutiliza un minuto
+(`DirectorioDeClinicasService`); un servidor anterior responde 404 y es
+como no tener lista.
+
+- **Cuándo sale** (`PrimeraEleccionDeClinica`, antes del acceso, y
+  `abrirEleccionDeClinica`, desde «Cambiar de clínica»): solo si hay **más
+  de una** clínica en la lista. Con una sola se usa esa sin preguntar; con
+  ninguna, la predeterminada de la API. Si se llega con un enlace o el QR de
+  registro (`?clinica=`), manda el enlace y no sale. La primera elección
+  queda resuelta en el llavero (`cliniq_eleccion_clinica_v1`) y no vuelve a
+  salir sola; sin conexión no se da por resuelta y se intenta la próxima vez.
+- **La lista**: tarjetas con logotipo, nombre y ciudad; el buscador filtra
+  mientras se escribe (nombre, ciudad o código, sin tildes); esqueleto
+  mientras carga, estado vacío y «Sin conexión» con «Reintentar».
+- **Cerca de mí** pide la ubicación aproximada solo al tocarlo
+  (`UbicacionDelTelefono`, con `geolocator`), ordena de la más cercana a la
+  más lejana y dice «a 2,3 km»; las que no tienen ubicación van al final,
+  por nombre. Si se niega el permiso, no pasa nada.
+- **Escanear QR** abre la cámara (`mobile_scanner`) y lee el enlace
+  `…/registro?clinica=X` o el código solo; el código se comprueba con la API
+  antes de usarlo.
+- **Al elegir**, la clínica queda guardada y su marca entra sola
+  (`ClinicaCubit`), y se sigue al acceso o al registro.
+- **Tengo un código**, en pequeño al final, abre la hoja del código.
 
 ## Pantalla de acceso
 
