@@ -46,3 +46,13 @@ app.*.map.json
 
 # FVM Version Cache
 .fvm/
+# La firma de la versión publicada: el almacén de claves y sus contraseñas
+# nunca van al repositorio (ver «Firmar el release» en el README).
+/key/
+android/key.properties
+
+# Variables de entorno: contienen credenciales, nunca van al repositorio.
+**/.env*
+# Excepción: plantillas sin valores reales
+!**/.env.example
+!**/.env.sample
